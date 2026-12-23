@@ -21,7 +21,6 @@ export default function Footer() {
           <Link href="/commissions" className="hover:text-rose">Commissions</Link>
           <Link href="/reviews" className="hover:text-rose">Reviews</Link>
           <Link href="/about" className="hover:text-rose">About</Link>
-          <Link href="/contact" className="hover:text-rose">Contact</Link>
         </div>
 
         <p className="mt-6 text-xs text-plum/50">
