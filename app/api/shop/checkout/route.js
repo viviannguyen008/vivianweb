@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { site, originals, stickerTotal } from "@/lib/config";
+import { site, originals, stickerCartTotal } from "@/lib/config";
 import { getAceo, getOriginalSale } from "@/lib/store";
 
 // Start a Stripe Checkout for a single shop item — an ACEO or an original.
@@ -110,12 +110,12 @@ async function stickerCartCheckout(req, key, cart) {
         { status: 409 }
       );
     }
-    lines.push({ id: s.id, title: s.title, qty: n, image: s.imageUrl });
+    lines.push({ id: s.id, title: s.title, price: s.price, qty: n, image: s.imageUrl });
     qty += n;
   }
   if (!qty) return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
 
-  const total = stickerTotal(qty);
+  const total = stickerCartTotal(lines);
   const summary = lines.map((l) => `${l.title} x${l.qty}`).join(", ");
 
   try {
