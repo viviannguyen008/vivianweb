@@ -1545,6 +1545,21 @@ function AceoManager() {
     setBusy(false);
   }
 
+  async function relistOriginal(id) {
+    if (!confirm("Mark this original available again? This removes its sale record.")) return;
+    setBusy(true);
+    setMsg("");
+    const res = await fetch("/api/admin/originals", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action: "relist" }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) setMsg(d.error || "Couldn't mark this available.");
+    await load();
+    setBusy(false);
+  }
+
   const items = aceos || [];
   const stickers = items.filter((a) => (a.type || "aceo") === "sticker");
   const storeOriginals = items.filter((a) => a.type === "original");
@@ -1811,6 +1826,15 @@ function AceoManager() {
                     ) : (
                       <p className="mt-2 text-sm text-plum/60">Sold — check your email for the address (Stripe).</p>
                     ))}
+{o.status === "sold" && (
+  <button
+  disabled={busy}
+    onClick={() => relistOriginal(o.id)}
+      className="mt-2 rounded-full border border-bubblegum px-3 py-1 text-xs font-semibold text-grape hover:bg-petal"
+        >
+        Mark available
+        </button>
+        )}
                   </div>
                 </div>
               );
