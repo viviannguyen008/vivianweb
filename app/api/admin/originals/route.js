@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { originals } from "@/lib/config";
 import { isAuthorized } from "@/lib/admin";
-import { getOriginalSale, saveOriginalSale } from "@/lib/store";
+import { getOriginalSale, saveOriginalSale, deleteOriginalSale } from "@/lib/store";
 import { orderFromSession } from "@/lib/stripeOrder";
 
 // GET → each original with its sale (buyer + shipping) if it's sold.
@@ -34,6 +34,10 @@ export async function PATCH(req) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id, action } = await req.json();
+  if (action === "relist" && id) {
+    await deleteOriginalSale(id);
+    return NextResponse.json({ ok: true });
+  }
   if (action !== "fetchBuyer" || !id) {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }
