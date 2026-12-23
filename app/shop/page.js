@@ -149,9 +149,9 @@ export default function ShopPage() {
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
             {stickers.map((s) => (
               <div key={s.id} className="card flex flex-col p-3">
-                <div className="overflow-hidden rounded-xl border-2 border-petal" style={{ aspectRatio: "1 / 1" }}>
+                <div className="overflow-hidden rounded-xl border-2 border-petal bg-white" style={{ aspectRatio: "1 / 1" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.imageUrl} alt={s.title} className="h-full w-full object-cover" />
+                  <img src={s.imageUrl} alt={s.title} className="h-full w-full object-contain p-1.5" />
                 </div>
                 <h3 className="mt-3 text-center font-plaque text-lg text-plum">{s.title}</h3>
                 <p className="text-center font-semibold text-rose">{bundleSize} for ${bundlePrice}</p>
