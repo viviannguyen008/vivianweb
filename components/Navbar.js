@@ -12,7 +12,6 @@ const links = [
   { href: "/reviews", label: "Reviews" },
   { href: "/track", label: "Check Order" },
   { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
 ];
 
 export default function Navbar() {
