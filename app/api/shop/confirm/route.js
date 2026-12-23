@@ -30,6 +30,65 @@ export async function GET(req) {
     const originalId = session.metadata?.originalId;
     let title = "";
 
+    // A cart of stickers (bundle pricing) — log it once and send receipts.
+    if (session.metadata?.kind === "sticker-cart") {
+      const order = orderFromSession(session);
+      const buyerName = order.buyer.name || "there";
+      const buyerEmail = order.buyer.email;
+      const addr = formatAddress(order.shipping);
+      const lines = [];
+      for (const part of (session.metadata.items || "").split(",").filter(Boolean)) {
+        const [id, q] = part.split(":");
+        const s = await getAceo(id);
+        lines.push({ id, title: s?.title || "Sticker", qty: Number(q) || 1 });
+      }
+      const count = lines.reduce((n, l) => n + l.qty, 0);
+      const summary = lines.map((l) => `${l.title} x${l.qty}`).join(", ");
+      const amount = order.amount || 0;
+      title = `${count} sticker${count === 1 ? "" : "s"}`;
+
+      if (!(await getStickerOrder(session.id))) {
+        await saveStickerOrder({
+          id: session.id,
+          itemId: lines[0]?.id,
+          title: `${title}: ${summary}`,
+          items: lines,
+          amount,
+          buyer: order.buyer,
+          shipping: order.shipping,
+          createdAt: new Date().toISOString(),
+        });
+        await sendSMS(
+          `🎉 STICKER ORDER: ${title} ($${amount}) — ${summary}\n${buyerName}` +
+            (buyerEmail ? ` (${buyerEmail})` : "") + `\nShip to:\n${addr}`
+        );
+        await sendEmail({
+          to: site.contactEmail,
+          replyTo: buyerEmail || undefined,
+          subject: `Sticker order: ${title} — $${amount}`,
+          text: `New sticker order: ${summary} (${title}) for $${amount}.\n\nBuyer: ${buyerName}${buyerEmail ? ` (${buyerEmail})` : ""}\n\nShip to:\n${addr}`,
+        });
+        if (buyerEmail) {
+          await sendEmail({
+            to: buyerEmail,
+            subject: `Thank you for your order! — ${site.brand}`,
+            text:
+              `Hi ${buyerName},\n\nThank you for your sticker order from ${site.brand}!\n${summary}\n` +
+              `Amount paid: $${amount}\n\nVivian will pack it up and ship it to you soon. 💜\n— ${site.artistName}`,
+            html:
+              `<div style="font-family:sans-serif;color:#2e3263;max-width:520px;margin:auto">` +
+              `<h2 style="color:#3e5fae">Thank you for your order! 🎨</h2>` +
+              `<p>Hi ${buyerName}, thank you for your sticker order from ${site.brand}!</p>` +
+              `<p><b>${summary}</b></p>` +
+              `<p style="color:#5d4f7c">Amount paid: <b>$${amount}</b></p>` +
+              `<p>Vivian will pack it up and ship it to you soon. 💜</p>` +
+              `<p style="color:#8c64bd">— ${site.artistName}</p></div>`,
+          });
+        }
+      }
+      return NextResponse.json({ ok: true, paid: true, title });
+    }
+
     // An original painting sold — record it (once) and send receipts.
     if (originalId) {
       const o = originals.find((x) => x.id === originalId);
