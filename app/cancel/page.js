@@ -14,9 +14,9 @@ export default function CancelPage() {
         first? I&apos;d love to help!
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-4">
-        <Link href="/contact" className="btn-secondary">
+        <a href="mailto:vivian.nguyen008@gmail.com" className="btn-secondary">
           Ask a question
-        </Link>
+          </a>
         <Link href="/commissions" className="btn-primary">
           Back to my order
         </Link>
