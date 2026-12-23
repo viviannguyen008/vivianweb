@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Flower2, ShoppingBag } from "lucide-react";
+import { Flower2, ShoppingBag, Plus, Minus } from "lucide-react";
+import { stickerTotal, stickerPricing } from "@/lib/config";
 
 function CategoryHeading({ children, count }) {
   return (
@@ -22,6 +23,7 @@ export default function ShopPage() {
   const [items, setItems] = useState(null); // shop items (aceo/sticker/original)
   const [configOriginals, setConfigOriginals] = useState([]);
   const [busyId, setBusyId] = useState(null);
+  const [cart, setCart] = useState({}); // { stickerId: quantity }
   const [error, setError] = useState("");
 
   async function load() {
@@ -58,6 +60,21 @@ export default function ShopPage() {
     }
   }
 
+  function setQty(id, qty) {
+    setCart((c) => {
+      const next = { ...c };
+      if (qty <= 0) delete next[id];
+      else next[id] = Math.min(qty, 50);
+      return next;
+    });
+  }
+
+  function checkoutCart() {
+    checkout("cart", {
+      stickers: Object.entries(cart).map(([id, qty]) => ({ id, qty })),
+    });
+  }
+
   const all = items || [];
   const stickers = all.filter((i) => (i.type || "aceo") === "sticker");
   const aceos = all.filter((i) => (i.type || "aceo") === "aceo");
@@ -75,6 +92,12 @@ export default function ShopPage() {
     })),
   ];
 
+  // Only count stickers that still exist in the shop.
+  const cartCount = stickers.reduce((n, s) => n + (cart[s.id] || 0), 0);
+  const cartTotal = stickerTotal(cartCount);
+  const { bundleSize, bundlePrice, single } = stickerPricing;
+  const toNextBundle = cartCount % bundleSize === 0 ? 0 : bundleSize - (cartCount % bundleSize);
+
   const availAceos = aceos.filter((a) => a.status === "available");
   const soldAceos = aceos.filter((a) => a.status === "sold");
 
@@ -87,9 +110,35 @@ export default function ShopPage() {
 
       {error && <p className="mt-5 text-center text-sm font-semibold text-rose">{error}</p>}
 
+      {cartCount > 0 && (
+        <div className="fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full border-2 border-petal bg-white/95 px-5 py-3 shadow-soft backdrop-blur">
+          <div className="text-sm">
+            <p className="font-semibold text-plum">
+              <ShoppingBag className="mr-1 inline h-4 w-4" />
+              {cartCount} sticker{cartCount === 1 ? "" : "s"} · ${cartTotal}
+            </p>
+            <p className="text-xs text-plum/60">
+              {toNextBundle === 0
+                ? "Bundle deal applied ♥"
+                : `Add ${toNextBundle} more to complete a ${bundleSize}-for-$${bundlePrice} bundle`}
+            </p>
+          </div>
+          <button
+            onClick={checkoutCart}
+            disabled={busyId === "cart"}
+            className="btn-primary !py-2 text-sm disabled:opacity-60"
+          >
+            {busyId === "cart" ? "…" : "Checkout"}
+          </button>
+        </div>
+      )}
+
       {/* Stickers */}
       <section className="mt-12">
         <CategoryHeading count={items ? stickers.length : undefined}>Stickers</CategoryHeading>
+        <p className="-mt-2 mb-5 text-sm text-plum/60">
+          Any {bundleSize} stickers for ${bundlePrice} — mix &amp; match! Extra singles are ${single} each.
+        </p>
         {items === null ? (
           <p className="text-center text-plum/50">Loading…</p>
         ) : stickers.length === 0 ? (
@@ -105,14 +154,33 @@ export default function ShopPage() {
                   <img src={s.imageUrl} alt={s.title} className="h-full w-full object-cover" />
                 </div>
                 <h3 className="mt-3 text-center font-plaque text-lg text-plum">{s.title}</h3>
-                <p className="text-center font-semibold text-rose">${s.price}</p>
+                <p className="text-center font-semibold text-rose">{bundleSize} for ${bundlePrice}</p>
+                {cart[s.id] ? (
+              <div className="mt-2 flex items-center justify-between rounded-full bg-lilac/40 px-2 py-1">
                 <button
-                  onClick={() => checkout(s.id, { aceoId: s.id })}
-                  disabled={busyId === s.id}
-                  className="btn-primary mt-2 w-full !py-2 text-sm disabled:opacity-60"
+                  onClick={() => setQty(s.id, cart[s.id] - 1)}
+                  className="rounded-full p-1.5 text-grape hover:bg-white/70"
+                  aria-label="Remove one"
                 >
-                  <ShoppingBag className="h-4 w-4" /> {busyId === s.id ? "…" : "Buy"}
+                  <Minus className="h-4 w-4" />
                 </button>
+                <span className="font-semibold text-plum">{cart[s.id]}</span>
+                <button
+                  onClick={() => setQty(s.id, cart[s.id] + 1)}
+                  className="rounded-full p-1.5 text-grape hover:bg-white/70"
+                  aria-label="Add one"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setQty(s.id, 1)}
+                className="btn-primary mt-2 w-full !py-2 text-sm"
+              >
+                <ShoppingBag className="h-4 w-4" /> Add to cart
+              </button>
+            )}
               </div>
             ))}
           </div>
