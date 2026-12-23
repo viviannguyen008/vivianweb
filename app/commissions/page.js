@@ -390,9 +390,9 @@ export default function CommissionsPage() {
             />
             <p className="mt-2 text-sm text-plum/60">
               Have a question first?{" "}
-              <Link href="/contact" className="font-semibold text-rose underline">
+              <a href="mailto:vivian.nguyen008@gmail.com" className="font-semibold text-rose underline">
                 Message me here
-              </Link>{" "}
+                </a>{" "}
               — happy to chat before you request!
             </p>
           </div>
