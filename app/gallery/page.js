@@ -31,7 +31,7 @@ export default function GalleryPage() {
       </div>
 
       {/* the wall */}
-      <div className="flex flex-1 flex-wrap content-center items-center justify-center gap-x-7 gap-y-0 py-4">
+      <div className="flex flex-1 flex-wrap content-center items-center justify-center gap-x-7 gap-y-[7vh] py-4">
         {gallery.map((art, i) => {
           const h = tierH[art.tier] || tierH.medium;
           const widthVh = h * (art.w / art.h);
