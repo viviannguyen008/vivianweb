@@ -11,6 +11,7 @@ import {
 } from "@/lib/store";
 import { sendSMS, sendEmail } from "@/lib/notify";
 import { orderFromSession, formatAddress } from "@/lib/stripeOrder";
+import { receiptEmail } from "@/lib/receipt";
 
 // Called by the thank-you page after checkout. Verifies the payment with
 // Stripe and marks the ACEO sold (so it disappears from the shop).
@@ -40,7 +41,7 @@ export async function GET(req) {
       for (const part of (session.metadata.items || "").split(",").filter(Boolean)) {
         const [id, q] = part.split(":");
         const s = await getAceo(id);
-        lines.push({ id, title: s?.title || "Sticker", qty: Number(q) || 1 });
+        lines.push({ id, title: s?.title || "Sticker", qty: Number(q) || 1, image: s?.imageUrl || "" });
       }
       const count = lines.reduce((n, l) => n + l.qty, 0);
       const summary = lines.map((l) => `${l.title} x${l.qty}`).join(", ");
@@ -71,18 +72,14 @@ export async function GET(req) {
         if (buyerEmail) {
           await sendEmail({
             to: buyerEmail,
-            subject: `Thank you for your order! — ${site.brand}`,
-            text:
-              `Hi ${buyerName},\n\nThank you for your sticker order from ${site.brand}!\n${summary}\n` +
-              `Amount paid: $${amount}\n\nVivian will pack it up and ship it to you soon. 💜\n— ${site.artistName}`,
-            html:
-              `<div style="font-family:sans-serif;color:#2e3263;max-width:520px;margin:auto">` +
-              `<h2 style="color:#3e5fae">Thank you for your order! 🎨</h2>` +
-              `<p>Hi ${buyerName}, thank you for your sticker order from ${site.brand}!</p>` +
-              `<p><b>${summary}</b></p>` +
-              `<p style="color:#5d4f7c">Amount paid: <b>$${amount}</b></p>` +
-              `<p>Vivian will pack it up and ship it to you soon. 💜</p>` +
-              `<p style="color:#8c64bd">— ${site.artistName}</p></div>`,
+            subject: "Your receipt — " + site.brand,
+            ...receiptEmail({
+              buyerName,
+              orderNo: session.id.slice(-8).toUpperCase(),
+              lines: lines.map((l) => ({ qty: l.qty, name: l.title })),
+              total: amount,
+              images: lines.map((l) => ({ url: l.image, caption: l.title })),
+            }),
           });
         }
       }
@@ -124,18 +121,15 @@ export async function GET(req) {
         if (buyerEmail) {
           await sendEmail({
             to: buyerEmail,
-            subject: `Thank you for your order! — ${site.brand}`,
-            text:
-              `Hi ${buyerName},\n\nThank you for buying the original "${o.title}" from ${site.brand}!\n` +
-              `Amount paid: $${o.price} (shipping included)\n\n` +
-              `Vivian will pack it up and ship it to you soon. 💜\n— ${site.artistName}`,
-            html:
-              `<div style="font-family:sans-serif;color:#2e3263;max-width:520px;margin:auto">` +
-              `<h2 style="color:#3e5fae">Thank you for your order! 🎨</h2>` +
-              `<p>Hi ${buyerName}, thank you for buying the original <b>${o.title}</b> from ${site.brand}!</p>` +
-              `<p style="color:#5d4f7c">Amount paid: <b>$${o.price}</b> (shipping included)</p>` +
-              `<p>Vivian will pack it up and ship it to you soon. 💜</p>` +
-              `<p style="color:#8c64bd">— ${site.artistName}</p></div>`,
+            subject: "Your receipt — " + site.brand,
+            ...receiptEmail({
+              buyerName,
+              orderNo: session.id.slice(-8).toUpperCase(),
+              lines: [{ qty: 1, name: "Original: " + o.title, price: o.price }],
+              total: o.price,
+              images: [{ url: o.image, caption: o.title }],
+              note: "Shipping is included. Vivian will pack it up and ship it to you soon.",
+            }),
           });
         }
       }
@@ -155,21 +149,14 @@ export async function GET(req) {
         buyerEmail &&
         sendEmail({
           to: buyerEmail,
-          subject: `Thank you for your order! — ${site.brand}`,
-          text:
-            `Hi ${buyerName},\n\nThank you for buying "${title}" from ${site.brand}!\n` +
-            `Amount paid: $${order.amount || aceo.price}\n\n` +
-            `Vivian will pack it up and ship it to you soon. 💜\n— ${site.artistName}`,
-          html:
-            `<div style="font-family:sans-serif;color:#2e3263;max-width:520px;margin:auto">` +
-            `<h2 style="color:#3e5fae">Thank you for your order! 🎨</h2>` +
-            `<p>Hi ${buyerName}, thank you for buying <b>${title}</b> from ${site.brand}!</p>` +
-            (aceo.imageUrl
-              ? `<p><img src="${aceo.imageUrl}" alt="${title}" style="max-width:100%;border-radius:14px;border:3px solid #ddd6f2"/></p>`
-              : "") +
-            `<p style="color:#5d4f7c">Amount paid: <b>$${order.amount || aceo.price}</b></p>` +
-            `<p>Vivian will pack it up and ship it to you soon. 💜</p>` +
-            `<p style="color:#8c64bd">— ${site.artistName}</p></div>`,
+          subject: "Your receipt — " + site.brand,
+          ...receiptEmail({
+            buyerName,
+            orderNo: session.id.slice(-8).toUpperCase(),
+            lines: [{ qty: 1, name: title, price: order.amount || aceo.price }],
+            total: order.amount || aceo.price,
+            images: [{ url: aceo.imageUrl, caption: title }],
+          }),
         });
 
       if (aceo && kind === "sticker") {
