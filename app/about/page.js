@@ -24,7 +24,7 @@ export default function AboutPage() {
 
         <div className="text-center md:text-left">
           <h1 className="section-title">Hi, I&apos;m {site.artistName}!</h1>
-          <p className="mt-4 text-lg text-plum/70">Come say hi and follow along ♥</p>
+          <p className="mt-4 text-lg text-plum/70">{site.bio}</p>
           <SocialLinks className="mt-6 justify-center md:justify-start" size={15} />
         </div>
       </div>
