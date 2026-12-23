@@ -4,6 +4,7 @@ import { isAuthorized } from "@/lib/admin";
 import { listCommissions, updateCommission, countActive, getByOrderNumber, deleteCommission, getCommission } from "@/lib/store";
 import { STATUSES, STAGES, genOrderNumber } from "@/lib/commissions";
 import { sendEmail, sendSMSTo } from "@/lib/notify";
+import { receiptEmail } from "@/lib/receipt";
 
 // List all requests + slot usage.
 export async function GET(req) {
@@ -136,23 +137,21 @@ export async function POST(req) {
       const r = ready
         ? await sendEmail({
             to: updated.email,
-            subject: `Your commission is ready to review! (Order ${updated.orderNumber})`,
-            text:
-              `Hi ${updated.name},\n\nYour commission is finished and ready for your review!\n` +
-              (photo ? `Preview: ${photo}\n\n` : "\n") +
-              `Review it here (confirm you love it, or send notes for changes):\n${trackUrl}\n\n` +
-              `Thank you! — ${site.artistName}`,
-            html:
-              `<div style="font-family:sans-serif;color:#2e3263;max-width:520px;margin:auto">` +
-              `<h2 style="color:#3e5fae">Your commission is ready! 🎨</h2>` +
-              `<p>Hi ${updated.name}, your piece is finished and ready for your review.</p>` +
-              (photo
-                ? `<p><img src="${photo}" alt="Your commission" style="max-width:100%;border-radius:14px;border:3px solid #ddd6f2"/></p>`
-                : "") +
-              `<p>Tap below to let ${site.artistName} know what you think — confirm you love it, or send notes for any changes:</p>` +
-              `<p><a href="${trackUrl}" style="display:inline-block;background:#8c64bd;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold">Review my commission</a></p>` +
-              `<p style="color:#5d4f7c;font-size:13px">Order ${updated.orderNumber}</p>` +
-              `</div>`,
+            subject: "Your commission is ready to review! (Order " + updated.orderNumber + ")",
+            ...receiptEmail({
+              title: "RECEIPT",
+              buyerName: updated.name,
+              orderNo: updated.orderNumber,
+              lines: [
+                { qty: 1, name: [updated.mediumName, updated.sizeName].filter(Boolean).join(" ") || "Custom commission" },
+                ...(updated.additionalSubjects > 0 ? [{ qty: updated.additionalSubjects, name: "Extra subject" }] : []),
+                ...(updated.backgroundName ? [{ qty: 1, name: updated.backgroundName }] : []),
+              ],
+              total: updated.finalPrice != null ? updated.finalPrice : updated.estimate,
+              images: photo ? [{ url: photo, caption: "Your finished piece" }] : [],
+              note: "Your piece is finished and ready for your review!",
+              link: { url: trackUrl, label: "Review it / request changes" },
+            }),
           })
         : await sendEmail({
             to: updated.email,
