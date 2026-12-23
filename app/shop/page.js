@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Flower2, ShoppingBag, Plus, Minus } from "lucide-react";
-import { stickerTotal, stickerPricing } from "@/lib/config";
+import { stickerCartTotal, isBundleSticker, stickerPricing } from "@/lib/config";
 
 function CategoryHeading({ children, count }) {
   return (
@@ -94,9 +94,15 @@ export default function ShopPage() {
 
   // Only count stickers that still exist in the shop.
   const cartCount = stickers.reduce((n, s) => n + (cart[s.id] || 0), 0);
-  const cartTotal = stickerTotal(cartCount);
+  const bundleCount = stickers.reduce(
+    (n, s) => n + (isBundleSticker(s.title) ? cart[s.id] || 0 : 0),
+    0
+  );
+  const cartTotal = stickerCartTotal(
+    stickers.map((s) => ({ title: s.title, price: s.price, qty: cart[s.id] || 0 }))
+  );
   const { bundleSize, bundlePrice, single } = stickerPricing;
-  const toNextBundle = cartCount % bundleSize === 0 ? 0 : bundleSize - (cartCount % bundleSize);
+  const toNextBundle = bundleCount % bundleSize === 0 ? 0 : bundleSize - (bundleCount % bundleSize);
 
   const availAceos = aceos.filter((a) => a.status === "available");
   const soldAceos = aceos.filter((a) => a.status === "sold");
@@ -119,7 +125,7 @@ export default function ShopPage() {
             </p>
             <p className="text-xs text-plum/60">
               {toNextBundle === 0
-                ? "Bundle deal applied ♥"
+                ? bundleCount > 0 ? "Bundle deal applied ♥" : ""
                 : `Add ${toNextBundle} more to complete a ${bundleSize}-for-$${bundlePrice} bundle`}
             </p>
           </div>
@@ -154,7 +160,7 @@ export default function ShopPage() {
                   <img src={s.imageUrl} alt={s.title} className="h-full w-full object-contain p-1.5" />
                 </div>
                 <h3 className="mt-3 text-center font-plaque text-lg text-plum">{s.title}</h3>
-                <p className="text-center font-semibold text-rose">{bundleSize} for ${bundlePrice}</p>
+                <p className="text-center font-semibold text-rose">{isBundleSticker(s.title) ? `${bundleSize} for $${bundlePrice}` : `$${s.price}`}</p>
                 {cart[s.id] ? (
               <div className="mt-2 flex items-center justify-between rounded-full bg-lilac/40 px-2 py-1">
                 <button
