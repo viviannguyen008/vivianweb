@@ -13,7 +13,7 @@ export default function AboutPage() {
             <div className="flex h-56 w-56 items-center justify-center overflow-hidden rounded-blob bg-white/60">
               {site.portrait ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={site.portrait} alt={site.artistName} className="h-full w-full object-cover" />
+                <img src="/vivian-about.jpg" alt={site.artistName} className="h-full w-full object-cover" />
               ) : (
                 <Palette className="h-24 w-24 text-rose" strokeWidth={1.25} />
               )}
