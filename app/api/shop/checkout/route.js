@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { site, originals } from "@/lib/config";
+import { site, originals, stickerTotal } from "@/lib/config";
 import { getAceo, getOriginalSale } from "@/lib/store";
 
 // Start a Stripe Checkout for a single shop item — an ACEO or an original.
@@ -13,7 +13,12 @@ export async function POST(req) {
     );
   }
 
-  const { aceoId, originalId } = await req.json();
+  const { aceoId, originalId, stickers } = await req.json();
+
+  // Sticker cart (bundle pricing) — handled separately.
+  if (Array.isArray(stickers)) {
+    return stickerCartCheckout(req, key, stickers);
+  }
 
   // Resolve the item (ACEO from the store, or an original from config).
   let item; // { name, price, image, metadata }
@@ -82,6 +87,72 @@ export async function POST(req) {
     return NextResponse.json({ url: session.url });
   } catch (err) {
     console.error("Shop checkout error:", err);
+    return NextResponse.json(
+      { error: err?.message || "Could not start checkout." },
+      { status: 500 }
+    );
+  }
+}
+
+
+// Checkout for a cart of stickers. The total is always computed on the server
+// from the bundle pricing in lib/config.js (never trusted from the browser).
+async function stickerCartCheckout(req, key, cart) {
+  const lines = [];
+  let qty = 0;
+  for (const entry of cart) {
+    const n = Math.min(50, Math.floor(Number(entry?.qty) || 0));
+    if (n < 1) continue;
+    const s = await getAceo(entry.id);
+    if (!s || (s.type || "aceo") !== "sticker" || s.status !== "available") {
+      return NextResponse.json(
+        { error: "Sorry, one of those stickers isn't available right now." },
+        { status: 409 }
+      );
+    }
+    lines.push({ id: s.id, title: s.title, qty: n, image: s.imageUrl });
+    qty += n;
+  }
+  if (!qty) return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
+
+  const total = stickerTotal(qty);
+  const summary = lines.map((l) => `${l.title} x${l.qty}`).join(", ");
+
+  try {
+    const stripe = new Stripe(key);
+    const origin =
+      req.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+    const first = lines[0].image;
+    const imageUrl = first ? (first.startsWith("http") ? first : `${origin}${first}`) : undefined;
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["card"],
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: Math.round(total * 100),
+            product_data: {
+              name: `${site.brand} — ${qty} sticker${qty === 1 ? "" : "s"}`,
+              description: summary.slice(0, 500),
+              images: imageUrl ? [imageUrl] : undefined,
+            },
+          },
+        },
+      ],
+      shipping_address_collection: { allowed_countries: ["US", "CA"] },
+      metadata: {
+        kind: "sticker-cart",
+        items: lines.map((l) => `${l.id}:${l.qty}`).join(",").slice(0, 490),
+      },
+      success_url: `${origin}/shop/thank-you?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/shop`,
+    });
+    return NextResponse.json({ url: session.url });
+  } catch (err) {
+    console.error("Sticker cart checkout error:", err);
     return NextResponse.json(
       { error: err?.message || "Could not start checkout." },
       { status: 500 }
